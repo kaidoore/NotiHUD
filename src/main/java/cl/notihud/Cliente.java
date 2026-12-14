@@ -22,6 +22,7 @@ public class Cliente {
 
     static void iniciar() {
         cargarFiltros();
+        Extras.iniciar();
         MinecraftForge.EVENT_BUS.addListener((ClientChatReceivedEvent.System e) -> {
             if (!e.isOverlay() && alHud(e.getMessage())) e.setCanceled(true);
         });
@@ -48,7 +49,8 @@ public class Cliente {
         if (key.startsWith("death.")) {
             Object[] a = t.getArgs();
             String victima = a.length == 0 ? "???" : a[0] instanceof Component x ? x.getString() : String.valueOf(a[0]);
-            Hud.muerte(victima, s, cara(victima));
+            int n = Extras.contarMuerte(victima);
+            Hud.muerte(victima, s + "  ·  muerte n.º " + n, cara(victima));
             sonar(SoundEvents.LIGHTNING_BOLT_THUNDER, 0.8f, 0.6f);
             return true;
         }
@@ -72,7 +74,7 @@ public class Cliente {
         return null;
     }
 
-    private static void sonar(SoundEvent s, float tono, float volumen) {
+    static void sonar(SoundEvent s, float tono, float volumen) {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(s, tono, volumen));
     }
 }
