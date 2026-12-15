@@ -21,22 +21,49 @@ import java.util.*;
 public class Extras {
     private static final Properties cfg = new Properties();
     private static final Path ARCHIVO = FMLPaths.CONFIGDIR.get().resolve("notihud.properties");
-    private static final Map<String, Integer> muertes = new HashMap<>();
     private static final Set<String> gastados = new HashSet<>();
     private static String banner = "", sub = "", dimension = "";
     private static long inicioBanner, dia = -1;
     private static boolean muerto;
     private static int tic;
+    private static final String[] FRASES = {"Sobrevive.", "La noche no perdona.", "Un día más, un riesgo más.",
+            "No confíes en el silencio.", "¿Llegarán todos al próximo?", "Revisa tu comida.",
+            "Algo te está observando.", "Hoy puede ser el último.", "Cuida tus espaldas.", "Las leyendas no mueren fácil."};
 
     static boolean on(String k) { return Boolean.parseBoolean(cfg.getProperty(k, "false")); }
-    static int contarMuerte(String n) { return muertes.merge(n, 1, Integer::sum); }
+    static int contarMuerte(String n) {
+        int v = Integer.parseInt(cfg.getProperty("muertes." + n, "0")) + 1;
+        cfg.setProperty("muertes." + n, String.valueOf(v));
+        guardar();
+        return v;
+    }
+
+    static List<Map.Entry<String, Integer>> ranking() {
+        Map<String, Integer> m = new HashMap<>();
+        for (String k : cfg.stringPropertyNames())
+            if (k.startsWith("muertes.")) m.put(k.substring(8), Integer.parseInt(cfg.getProperty(k)));
+        List<Map.Entry<String, Integer>> l = new ArrayList<>(m.entrySet());
+        l.sort((a, b) -> b.getValue() - a.getValue());
+        return l;
+    }
+
+    // dias sin morir, guardado por servidor
+    private static long racha(long hoy) {
+        var s = Minecraft.getInstance().getCurrentServer();
+        String k = "racha." + (s == null ? "local" : s.ip);
+        if (cfg.getProperty(k) == null || muerto) { cfg.setProperty(k, String.valueOf(hoy)); guardar(); }
+        return Math.max(0, hoy - Long.parseLong(cfg.getProperty(k)));
+    }
 
     static void iniciar() {
-        for (String k : new String[]{"panel", "equipo", "vida_baja", "titulos"}) cfg.setProperty(k, "true");
+        for (String k : new String[]{"panel", "equipo", "vida_baja", "titulos", "ocultar_toasts", "tab"}) cfg.setProperty(k, "true");
         cfg.setProperty("izquierda", "false");
         try (Reader r = Files.newBufferedReader(ARCHIVO)) { cfg.load(r); } catch (IOException e) { guardar(); }
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> {
             if (e.phase == TickEvent.Phase.END) tick();
+        });
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.RenderTickEvent e) -> {
+            if (e.phase == TickEvent.Phase.START && on("ocultar_toasts")) Minecraft.getInstance().getToasts().clear();
         });
         MinecraftForge.EVENT_BUS.addListener((InputEvent.Key e) -> tecla(e.getKey(), e.getAction()));
         MinecraftForge.EVENT_BUS.addListener((RenderGuiEvent.Post e) -> dibujar(e.getGuiGraphics()));
@@ -58,7 +85,7 @@ public class Extras {
         guardar();
     }
 
-    private static void titulo(String t, String s) {
+    static void titulo(String t, String s) {
         if (!on("titulos")) return;
         banner = t;
         sub = s;
@@ -72,27 +99,27 @@ public class Extras {
         if (p == null || mc.level == null) {
             dia = -1;
             dimension = "";
-            muertes.clear();
             gastados.clear();
             return;
         }
         tic++;
 
         long hoy = mc.level.getDayTime() / 24000 + 1;
-        if (dia != -1 && hoy > dia) titulo("DÍA " + hoy, "sobrevive");
+        if (dia != -1 && hoy > dia) titulo("DÍA " + hoy, FRASES[(int) (Math.random() * FRASES.length)]);
         dia = hoy;
 
         var d = p.level().dimension();
         String dim = d == Level.NETHER ? "EL NETHER" : d == Level.END ? "EL END" : "EL MUNDO";
-        if (!dimension.isEmpty() && !dim.equals(dimension)) titulo(dim, "has entrado a");
+        if (!dimension.isEmpty() && !dim.equals(dimension)) titulo(dim, "Has entrado a una nueva dimensión.");
         dimension = dim;
 
         boolean ahora = p.isDeadOrDying();
         if (ahora && !muerto) {
             BlockPos b = p.blockPosition();
-            Hud.aviso("TU MUERTE", "X " + b.getX() + "  Y " + b.getY() + "  Z " + b.getZ() + "  (" + dim + ")", "!");
+            Hud.aviso("TU MUERTE", "X " + b.getX() + "  Y " + b.getY() + "  Z " + b.getZ() + "  (" + dim + ")", new ItemStack(net.minecraft.world.item.Items.COMPASS));
         }
         muerto = ahora;
+        racha(hoy);
 
         if (on("vida_baja") && !ahora && p.getHealth() <= 6 && !p.isCreative() && !p.isSpectator() && tic % 20 == 0)
             Cliente.sonar(SoundEvents.NOTE_BLOCK_BASEDRUM.value(), 0.6f, 0.8f);
@@ -103,7 +130,7 @@ public class Extras {
                 if (!s.isDamageableItem()) continue;
                 String n = s.getHoverName().getString();
                 if (porcentaje(s) > 10) gastados.remove(n);
-                else if (gastados.add(n)) Hud.aviso("SE VA A ROMPER", n + " (" + porcentaje(s) + "%)", "!");
+                else if (gastados.add(n)) Hud.aviso("SE VA A ROMPER", n + " (" + porcentaje(s) + "%)", new ItemStack(net.minecraft.world.item.Items.ANVIL));
             }
         }
     }
@@ -140,7 +167,8 @@ public class Extras {
         if (on("panel")) {
             long hora = (mc.level.getDayTime() + 6000) % 24000;
             var yo = mc.getConnection().getPlayerInfo(p.getUUID());
-            var linea1 = Hud.txt("DÍA " + dia + "  ·  " + String.format("%02d:%02d", hora / 1000, hora % 1000 * 60 / 1000));
+            var linea1 = Hud.txt("DÍA " + dia + "  ·  " + String.format("%02d:%02d", hora / 1000, hora % 1000 * 60 / 1000)
+                    + "  ·  racha " + racha(dia));
             var linea2 = Hud.txt(mc.getConnection().getOnlinePlayers().size() + " en línea  ·  "
                     + (yo == null ? 0 : yo.getLatency()) + " ms  ·  " + mc.getFps() + " fps");
             int an = Math.max(f.width(linea1), f.width(linea2)) + 14;
@@ -164,20 +192,8 @@ public class Extras {
         }
 
         long t = Util.getMillis() - inicioBanner;
-        if (t < 3500 && Hud.muerte == null && !banner.isEmpty()) {
-            float ver = Math.min(Hud.suave(t / 400f), Hud.suave((3500 - t) / 500f));
-            int y = h / 4, medio = (int) (70 * ver);
-            g.fill(w / 2 - medio, y + 22, w / 2 + medio, y + 23, 0xFFFFFFFF);
-            if (ver > 0.3f) {
-                var chico = Hud.txt(sub);
-                g.drawString(f, chico, w / 2 - f.width(chico) / 2, y + 27, 0xFFC8C8D2, true);
-                var grande = Hud.txt(banner);
-                g.pose().pushPose();
-                g.pose().translate(w / 2f, y, 0);
-                g.pose().scale(2, 2, 1);
-                g.drawString(f, grande, -f.width(grande) / 2, 0, 0xFFFFFFFF, true);
-                g.pose().popPose();
-            }
+        if (t < 4500 && Hud.muerte == null && !banner.isEmpty()) {
+            Efectos.dia(g, f, banner, sub, t);
         }
     }
 }

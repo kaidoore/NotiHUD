@@ -8,6 +8,8 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -23,6 +25,8 @@ public class Cliente {
     static void iniciar() {
         cargarFiltros();
         Extras.iniciar();
+        Mas.iniciar();
+        Lista.iniciar();
         MinecraftForge.EVENT_BUS.addListener((ClientChatReceivedEvent.System e) -> {
             if (!e.isOverlay() && alHud(e.getMessage())) e.setCanceled(true);
         });
@@ -58,10 +62,10 @@ public class Cliente {
         if (s.isEmpty() || s.length() > 160 || s.contains("\n")) return false;
         for (Pattern p : EN_CHAT) if (p.matcher(s).find()) return false;
 
-        if (key.startsWith("chat.type.advancement")) Hud.aviso("LOGRO", s, "★");
-        else if (key.startsWith("multiplayer.player.joined")) Hud.aviso("SE CONECTÓ", s, "+");
-        else if (key.startsWith("multiplayer.player.left")) Hud.aviso("SE FUE", s, "-");
-        else Hud.aviso("SERVIDOR", s, null);
+        if (key.startsWith("chat.type.advancement")) { Logros.recibir(key, t.getArgs(), s); return true; }
+        else if (key.startsWith("multiplayer.player.joined")) Hud.aviso("SE CONECTÓ", s, new ItemStack(Items.EMERALD));
+        else if (key.startsWith("multiplayer.player.left")) Hud.aviso("SE FUE", s, new ItemStack(Items.OAK_DOOR));
+        else Hud.aviso("SERVIDOR", s, new ItemStack(Items.BELL));
         sonar(SoundEvents.NOTE_BLOCK_BELL.value(), 1.4f, 0.2f);
         return true;
     }
