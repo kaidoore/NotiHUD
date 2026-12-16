@@ -22,6 +22,15 @@ import java.util.regex.Pattern;
 public class Cliente {
     private static final List<Pattern> EN_CHAT = new ArrayList<>();
 
+    private static boolean avisado;
+
+    // un error del HUD nunca debe cerrar el juego: se registra una vez y se sigue
+    static void seguro(Runnable r) {
+        try { r.run(); } catch (Throwable t) {
+            if (!avisado) { avisado = true; t.printStackTrace(); }
+        }
+    }
+
     static void iniciar() {
         cargarFiltros();
         Extras.iniciar();
@@ -30,7 +39,7 @@ public class Cliente {
         MinecraftForge.EVENT_BUS.addListener((ClientChatReceivedEvent.System e) -> {
             if (!e.isOverlay() && alHud(e.getMessage())) e.setCanceled(true);
         });
-        MinecraftForge.EVENT_BUS.addListener((RenderGuiEvent.Post e) -> Hud.dibujar(e.getGuiGraphics()));
+        MinecraftForge.EVENT_BUS.addListener((RenderGuiEvent.Post e) -> seguro(() -> Hud.dibujar(e.getGuiGraphics())));
     }
 
     // config/notihud.txt: una expresion regular por linea; lo que coincida se queda en el chat

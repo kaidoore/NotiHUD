@@ -60,13 +60,13 @@ public class Extras {
         cfg.setProperty("izquierda", "false");
         try (Reader r = Files.newBufferedReader(ARCHIVO)) { cfg.load(r); } catch (IOException e) { guardar(); }
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> {
-            if (e.phase == TickEvent.Phase.END) tick();
+            if (e.phase == TickEvent.Phase.END) Cliente.seguro(Extras::tick);
         });
         MinecraftForge.EVENT_BUS.addListener((TickEvent.RenderTickEvent e) -> {
             if (e.phase == TickEvent.Phase.START && on("ocultar_toasts")) Minecraft.getInstance().getToasts().clear();
         });
         MinecraftForge.EVENT_BUS.addListener((InputEvent.Key e) -> tecla(e.getKey(), e.getAction()));
-        MinecraftForge.EVENT_BUS.addListener((RenderGuiEvent.Post e) -> dibujar(e.getGuiGraphics()));
+        MinecraftForge.EVENT_BUS.addListener((RenderGuiEvent.Post e) -> Cliente.seguro(() -> dibujar(e.getGuiGraphics())));
     }
 
     private static void guardar() {
@@ -146,7 +146,8 @@ public class Extras {
     }
 
     private static int porcentaje(ItemStack s) {
-        return 100 * (s.getMaxDamage() - s.getDamageValue()) / s.getMaxDamage();
+        int max = s.getMaxDamage();
+        return max <= 0 ? 100 : Math.max(0, 100 * (max - s.getDamageValue()) / max);
     }
 
     private static void dibujar(GuiGraphics g) {

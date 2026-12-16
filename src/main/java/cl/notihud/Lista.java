@@ -27,7 +27,7 @@ public class Lista {
             prog = Math.max(0, Math.min(1, prog + (abajo ? dt : -dt) / 0.3f));
             if (prog <= 0) return;
             e.setCanceled(true); // sigue dibujando al soltar para animar el cierre
-            dibujar(e.getGuiGraphics(), mc, prog);
+            Cliente.seguro(() -> dibujar(e.getGuiGraphics(), mc, prog));
         });
     }
 

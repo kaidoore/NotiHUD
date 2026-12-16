@@ -28,8 +28,8 @@ public class Mas {
 
     static void iniciar() {
         var bus = MinecraftForge.EVENT_BUS;
-        bus.addListener((TickEvent.ClientTickEvent e) -> { if (e.phase == TickEvent.Phase.END) tick(); });
-        bus.addListener((RenderGuiEvent.Post e) -> dibujar(e.getGuiGraphics()));
+        bus.addListener((TickEvent.ClientTickEvent e) -> { if (e.phase == TickEvent.Phase.END) Cliente.seguro(Mas::tick); });
+        bus.addListener((RenderGuiEvent.Post e) -> Cliente.seguro(() -> dibujar(e.getGuiGraphics())));
         bus.addListener((InputEvent.Key e) -> {
             if (e.getKey() == GLFW.GLFW_KEY_F7 && e.getAction() == GLFW.GLFW_PRESS
                     && Minecraft.getInstance().screen == null) tabla = !tabla;
