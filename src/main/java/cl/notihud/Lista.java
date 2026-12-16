@@ -13,20 +13,26 @@ import net.minecraftforge.common.MinecraftForge;
 import java.util.*;
 
 public class Lista {
-    private static long abierta = -1;
+    private static float prog;
+    private static long ultimo;
 
     static void iniciar() {
         MinecraftForge.EVENT_BUS.addListener((RenderGuiOverlayEvent.Pre e) -> {
             if (!Extras.on("tab") || !e.getOverlay().id().equals(VanillaGuiOverlay.PLAYER_LIST.id())) return;
             Minecraft mc = Minecraft.getInstance();
-            if (!mc.options.keyPlayerList.isDown() || mc.getConnection() == null) { abierta = -1; return; }
-            e.setCanceled(true);
-            if (abierta < 0) abierta = System.currentTimeMillis();
-            dibujar(e.getGuiGraphics(), mc, Hud.suave((System.currentTimeMillis() - abierta) / 250f));
+            long ahora = System.currentTimeMillis();
+            float dt = ultimo == 0 ? 0 : Math.min(0.1f, (ahora - ultimo) / 1000f);
+            ultimo = ahora;
+            boolean abajo = mc.options.keyPlayerList.isDown() && mc.getConnection() != null;
+            prog = Math.max(0, Math.min(1, prog + (abajo ? dt : -dt) / 0.3f));
+            if (prog <= 0) return;
+            e.setCanceled(true); // sigue dibujando al soltar para animar el cierre
+            dibujar(e.getGuiGraphics(), mc, prog);
         });
     }
 
-    private static void dibujar(GuiGraphics g, Minecraft mc, float ver) {
+    private static void dibujar(GuiGraphics g, Minecraft mc, float prog) {
+        float ver = Hud.suave(prog);
         var f = mc.font;
         List<PlayerInfo> l = new ArrayList<>(mc.getConnection().getListedOnlinePlayers());
         l.sort(Comparator.comparing(p -> p.getProfile().getName(), String.CASE_INSENSITIVE_ORDER));
@@ -41,6 +47,10 @@ public class Lista {
 
         g.pose().pushPose();
         g.pose().translate(0, 0, 400);
+        float esc = 0.9f + 0.1f * ver;
+        g.pose().translate(g.guiWidth() / 2f, y, 0);
+        g.pose().scale(esc, esc, 1);
+        g.pose().translate(-g.guiWidth() / 2f, -y, 0);
         Hud.sombra(g, x, y, w, h);
         g.renderOutline(x, y, w, h, 0x59FFFFFF);
         var titulo = Hud.txt("JUGADORES  ·  " + l.size() + " EN LÍNEA");
@@ -50,7 +60,9 @@ public class Lista {
 
         for (int i = 0; i < total; i++) {
             PlayerInfo p = l.get(i);
-            int px = x + 4 + (i / 15) * col, py = y + 26 + (i % 15) * 18;
+            float rf = Hud.suave(prog * 1.8f - (i % 15) * 0.04f);
+            if (rf <= 0) continue;
+            int px = x + 4 + (i / 15) * col + (int) ((1 - rf) * 30), py = y + 26 + (i % 15) * 18;
             boolean espectador = p.getGameMode() == GameType.SPECTATOR;
             Hud.redondo(g, px + 2, py, col - 4, 16, 0xFF18181E);
             Hud.redondo(g, px + 4, py + 1, 14, 14, 0xFFFFFFFF);

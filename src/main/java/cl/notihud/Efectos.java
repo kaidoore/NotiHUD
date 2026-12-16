@@ -14,7 +14,7 @@ import java.util.Locale;
 public class Efectos {
     // particulas sin estado: cada una sale del centro segun su indice y el tiempo
     static void chispas(GuiGraphics g, int cx, int cy, long t, int color) {
-        if (t > 1400) return;
+        if (t < 0 || t > 1400) return;
         for (int i = 0; i < 36; i++) {
             double ang = i * 2.399, d = (25 + i * 7 % 60) * Hud.suave(t / 900f);
             int x = cx + (int) (Math.cos(ang) * d * 1.6), y = cy + (int) (Math.sin(ang) * d + t * t / 40000.0);
@@ -54,6 +54,11 @@ public class Efectos {
         int w = Math.max(160, f.width(nombre) + 30);
         Hud.sombra(g, cx - w / 2, cy + 24, w, 36);
         g.renderOutline(cx - w / 2, cy + 24, w, 36, 0xFFFFC83D);
+        g.enableScissor(cx - w / 2, cy + 24, cx + w / 2, cy + 60);
+        int bx = cx - w / 2 - 30 + (int) ((w + 60) * Hud.suave((t - 500) / 1000f));
+        for (int i = 0; i < 14; i++) g.fill(bx + i, cy + 24, bx + i + 1, cy + 60, 0x26FFFFFF);
+        g.disableScissor();
+        chispas(g, cx, cy, t - 1500, 0xFFFFFF);
         centrado(g, f, Hud.txt(e.titulo()), cx, cy + 29, 1, 0xFFFFC83D);
         centrado(g, f, nombre, cx, cy + 43, 1.2f, 0xFFFFFFFF);
     }

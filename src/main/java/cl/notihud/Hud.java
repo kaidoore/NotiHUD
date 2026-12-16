@@ -29,7 +29,10 @@ public class Hud {
     private static final Deque<Aviso> cola = new ArrayDeque<>();
     private static final Deque<Muerte> muertes = new ArrayDeque<>();
     private static final List<Activo> activos = new ArrayList<>();
-    record Activo(Aviso aviso, long inicio) {}
+    static class Activo {
+        final Aviso aviso; final long inicio; float y = -1; int h = 30;
+        Activo(Aviso a, long i) { aviso = a; inicio = i; }
+    }
     static Muerte muerte;
     private static long inicioMuerte;
     private static final long DUR_AVISO = 5000, DUR_MUERTE = 6000;
@@ -44,9 +47,9 @@ public class Hud {
         long ahora = Util.getMillis();
         if (muerte != null && ahora - inicioMuerte > DUR_MUERTE) muerte = null;
         if (muerte == null && !muertes.isEmpty()) { muerte = muertes.poll(); inicioMuerte = ahora; }
-        activos.removeIf(x -> ahora - x.inicio() > DUR_AVISO);
+        activos.removeIf(x -> ahora - x.inicio > DUR_AVISO);
         if (muerte == null && activos.size() < 3 && !cola.isEmpty()
-                && (activos.isEmpty() || ahora - activos.get(activos.size() - 1).inicio() > 400))
+                && (activos.isEmpty() || ahora - activos.get(activos.size() - 1).inicio > 400))
             activos.add(new Activo(cola.poll(), ahora));
 
         if (epico != null && ahora - inicioEpico > 5000) epico = null;
@@ -55,7 +58,18 @@ public class Hud {
         if (epico != null) Efectos.epico(g, mc.font, epico, ahora - inicioEpico);
         boolean izq = Extras.on("izquierda");
         int y = izq ? 150 : 56; // bajo el minimapa / bajo los efectos de pocion
-        for (Activo x : activos) y += dibujarAviso(g, mc.font, x.aviso(), ahora - x.inicio(), y, izq) + 6;
+        for (Activo x : activos) { // al irse uno, los demas se deslizan a su sitio
+            if (x.y < 0) x.y = y;
+            x.y += (y - x.y) * 0.2f;
+            x.h = dibujarAviso(g, mc.font, x.aviso, ahora - x.inicio, (int) x.y, izq);
+            y += x.h + 6;
+        }
+    }
+
+    // entra pasandose un poco y vuelve (rebote)
+    static float atras(float x) {
+        x = Math.max(0, Math.min(1, x)) - 1;
+        return 1 + 2.70158f * x * x * x + 1.70158f * x * x;
     }
 
     static float suave(float x) {
@@ -91,7 +105,7 @@ public class Hud {
         // como la campanita del overlay: aparece, tiembla, se expande y al final se va al lado
         float abre = suave((t - 700) / 450f);
         int actual = 30 + (int) ((w - 30) * abre);
-        int fuera = (int) ((1 - Math.min(entra, queda)) * (w + 20));
+        int fuera = (int) ((t < 1000 ? 1 - atras(t / 500f) : 1 - queda) * (w + 20));
         int x = izq ? 6 - fuera : ancho - actual - 6 + fuera;
         int y = y0;
         // latido doble con colores invertidos
@@ -104,7 +118,12 @@ public class Hud {
         redondo(g, x + 5, y + 5, 20, 20, invertido ? BLANCO : 0xFF222228);
         int tiembla = t < 700 ? (int) (Math.sin(t / 35.0) * 2) : 0;
         if (invertido) g.fill(x + 7, y + 7, x + 23, y + 23, 0x33FFFFFF);
-        g.renderItem(aviso.icono(), x + 7 + tiembla, y + 7);
+        float pop = t < 700 ? 1 + 0.45f * (float) Math.sin(Math.min(1, t / 700f) * Math.PI) : 1;
+        g.pose().pushPose();
+        g.pose().translate(x + 15 + tiembla, y + 15, 0);
+        g.pose().scale(pop, pop, 1);
+        g.renderItem(aviso.icono(), -8, -8);
+        g.pose().popPose();
 
         if (abre > 0) {
             g.enableScissor(x + 28, y, x + actual - 2, y + h);

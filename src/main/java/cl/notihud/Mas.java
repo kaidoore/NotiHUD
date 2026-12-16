@@ -21,6 +21,8 @@ import java.util.*;
 
 public class Mas {
     private static LivingEntity jefe, anterior;
+    private static float fantasma = 1;
+    private static long jefeDesde;
     private static boolean tabla;
     private static long antes = -1, ultimaMencion;
 
@@ -82,6 +84,7 @@ public class Mas {
                 jefe = (LivingEntity) en;
                 break;
             }
+        if (jefe != null && anterior == null) jefeDesde = System.currentTimeMillis();
         if (jefe != null && anterior == null)
             Cliente.sonar(jefe instanceof WitherBoss ? SoundEvents.WITHER_SPAWN : SoundEvents.ENDER_DRAGON_GROWL, 1f, 0.7f);
         anterior = jefe;
@@ -101,12 +104,15 @@ public class Mas {
         int w = g.guiWidth(), cx = w / 2;
 
         if (jefe != null) {
-            int an = Math.min(220, w / 2), x = cx - an / 2, y = 24;
+            int an = Math.min(220, w / 2), x = cx - an / 2;
+            int y = 24 - (int) ((1 - Hud.atras((System.currentTimeMillis() - jefeDesde) / 700f)) * 50);
             float vida = Math.max(0, Math.min(1, jefe.getHealth() / jefe.getMaxHealth()));
             var nombre = Hud.txt("☠ " + jefe.getDisplayName().getString().toUpperCase(Locale.ROOT) + " ☠");
             Hud.sombra(g, x - 6, y - 3, an + 12, 22);
             g.drawString(f, nombre, cx - f.width(nombre) / 2, y, 0xFFFFFFFF, true);
+            fantasma = vida > fantasma ? vida : fantasma + (vida - fantasma) * 0.04f; // la barra blanca va detras
             g.fill(x, y + 11, x + an, y + 15, 0xFF3A1014);
+            g.fill(x, y + 11, x + (int) (an * fantasma), y + 15, 0xCCFFFFFF);
             g.fill(x, y + 11, x + (int) (an * vida), y + 15, 0xFFE0262B);
         }
 

@@ -188,6 +188,8 @@ public class Extras {
                 int pc = s.isDamageableItem() ? porcentaje(s) : -1;
                 String t = pc < 0 ? "x" + s.getCount() : pc + "%";
                 g.drawString(f, Hud.txt(t), w - 33, base + 5, pc >= 0 && pc <= 10 ? 0xFFFF5555 : 0xFFFFFFFF, true);
+                if (pc >= 0) g.fill(w - 52, base + 15, w - 52 + 16 * pc / 100, base + 16,
+                        pc > 50 ? 0xFF55FF88 : pc > 20 ? 0xFFFFC83D : 0xFFFF5555);
             }
         }
 
