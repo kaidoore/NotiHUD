@@ -3,6 +3,7 @@ package cl.notihud;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
@@ -30,11 +31,15 @@ public class Misiones {
             case "kill" -> ForgeRegistries.ENTITY_TYPES.containsKey(r);
             case "mine" -> ForgeRegistries.BLOCKS.containsKey(r);
             case "craft", "use" -> ForgeRegistries.ITEMS.containsKey(r);
-            default -> true;
+            default -> BuiltInRegistries.CUSTOM_STAT.containsKey(r);
         };
     }
 
     static long progreso(Mision m) {
+        try { return leer(m); } catch (Throwable t) { return 0; }
+    }
+
+    private static long leer(Mision m) {
         var p = Minecraft.getInstance().player;
         if (p == null) return 0;
         StatsCounter s = p.getStats();
@@ -44,7 +49,10 @@ public class Misiones {
             case "mine" -> s.getValue(Stats.BLOCK_MINED, ForgeRegistries.BLOCKS.getValue(r));
             case "craft" -> s.getValue(Stats.ITEM_CRAFTED, ForgeRegistries.ITEMS.getValue(r));
             case "use" -> s.getValue(Stats.ITEM_USED, ForgeRegistries.ITEMS.getValue(r));
-            default -> s.getValue(Stats.CUSTOM.get(r));
+            default -> { // el registro compara por identidad: hay que usar la instancia registrada
+                ResourceLocation reg = BuiltInRegistries.CUSTOM_STAT.get(r);
+                yield reg == null ? 0 : s.getValue(Stats.CUSTOM.get(reg));
+            }
         };
     }
 
