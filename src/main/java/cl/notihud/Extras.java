@@ -30,6 +30,8 @@ public class Extras {
             "No confíes en el silencio.", "¿Llegarán todos al próximo?", "Revisa tu comida.",
             "Algo te está observando.", "Hoy puede ser el último.", "Cuida tus espaldas.", "Las leyendas no mueren fácil."};
 
+    static String get(String k, String d) { return cfg.getProperty(k, d); }
+    static void set(String k, String v) { cfg.setProperty(k, v); guardar(); }
     static boolean on(String k) { return Boolean.parseBoolean(cfg.getProperty(k, "false")); }
     static int contarMuerte(String n) {
         int v = Integer.parseInt(cfg.getProperty("muertes." + n, "0")) + 1;

@@ -3,7 +3,7 @@ loaderVersion="[47,)"
 license="All rights reserved"
 [[mods]]
 modId="notihud"
-version="4.2.1"
+version="5.0.0"
 displayName="NotiHUD"
 displayTest="IGNORE_SERVER_VERSION"
 description="Avisos del servidor como HUD de stream."

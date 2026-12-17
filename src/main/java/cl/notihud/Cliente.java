@@ -14,6 +14,9 @@ import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.event.TickEvent;
 
 import java.nio.file.*;
 import java.util.*;
@@ -36,6 +39,10 @@ public class Cliente {
         Extras.iniciar();
         Mas.iniciar();
         Lista.iniciar();
+        FMLJavaModLoadingContext.get().getModEventBus().addListener((RegisterKeyMappingsEvent e) -> e.register(Misiones.TECLA));
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> {
+            if (e.phase == TickEvent.Phase.END) seguro(Misiones::tick);
+        });
         MinecraftForge.EVENT_BUS.addListener((ClientChatReceivedEvent.System e) -> {
             if (!e.isOverlay() && alHud(e.getMessage())) e.setCanceled(true);
         });
