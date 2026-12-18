@@ -32,6 +32,8 @@ public class Extras {
 
     static String get(String k, String d) { return cfg.getProperty(k, d); }
     static void set(String k, String v) { cfg.setProperty(k, v); guardar(); }
+    static void setRapido(String k, String v) { cfg.setProperty(k, v); }
+    static void flush() { guardar(); }
     static boolean on(String k) { return Boolean.parseBoolean(cfg.getProperty(k, "false")); }
     static int contarMuerte(String n) {
         int v = Integer.parseInt(cfg.getProperty("muertes." + n, "0")) + 1;

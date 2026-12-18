@@ -1,7 +1,12 @@
 package cl.notihud;
 
 import com.mojang.math.Axis;
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.item.ItemDisplayContext;
+import org.joml.Matrix4f;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
@@ -12,6 +17,34 @@ import net.minecraft.world.item.Items;
 import java.util.Locale;
 
 public class Efectos {
+    /** Objeto 3D que gira de verdad (no un icono plano). Si los efectos 3D están apagados, dibuja el icono normal. */
+    static void item3d(GuiGraphics g, ItemStack st, float cx, float cy, float tam, float yaw, float inclina) {
+        if (st == null || st.isEmpty()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (!Cfg.b("efectos3d")) {
+            g.pose().pushPose();
+            g.pose().translate(cx, cy, 0);
+            g.pose().scale(tam / 8f, tam / 8f, 1);
+            g.renderItem(st, -8, -8);
+            g.pose().popPose();
+            return;
+        }
+        var modelo = mc.getItemRenderer().getModel(st, mc.level, mc.player, 0);
+        PoseStack ps = g.pose();
+        ps.pushPose();
+        ps.translate(cx, cy, 150);
+        ps.mulPoseMatrix(new Matrix4f().scaling(1, -1, 1));
+        ps.scale(tam * 2f, tam * 2f, tam * 2f);
+        ps.mulPose(Axis.XP.rotationDegrees(inclina));
+        ps.mulPose(Axis.YP.rotationDegrees(yaw));
+        boolean plano = !modelo.usesBlockLight();
+        if (plano) Lighting.setupForFlatItems();
+        mc.getItemRenderer().render(st, ItemDisplayContext.GUI, false, ps, g.bufferSource(), 15728880, OverlayTexture.NO_OVERLAY, modelo);
+        g.flush();
+        if (plano) Lighting.setupFor3DItems();
+        ps.popPose();
+    }
+
     // particulas sin estado: cada una sale del centro segun su indice y el tiempo
     static void chispas(GuiGraphics g, int cx, int cy, long t, int color) {
         if (t < 0 || t > 1400) return;
@@ -32,7 +65,7 @@ public class Efectos {
     }
 
     static void epico(GuiGraphics g, Font f, Hud.Epico e, long t) {
-        int cx = g.guiWidth() / 2, cy = Math.max(75, g.guiHeight() / 4);
+        int cx = Cfg.w(g) / 2, cy = Math.max(75, Cfg.h(g) / 4);
         float ver = Math.min(Hud.suave(t / 400f), Hud.suave((5000 - t) / 500f));
         g.pose().pushPose();
         g.pose().translate(cx, cy, 0);
@@ -47,7 +80,7 @@ public class Efectos {
         g.pose().translate(cx, cy, 100);
         float s = 2.2f * ver + (t < 600 ? (float) Math.sin(t / 600.0 * Math.PI) * 0.6f : 0);
         g.pose().scale(s, s, 1);
-        g.renderItem(e.icono(), -8, -8);
+        item3d(g, e.icono(), 0, 0, 8, (t / 6f) % 360, 12);
         g.pose().popPose();
         if (ver < 0.4f) return;
         Component nombre = Hud.txt(e.texto());
@@ -64,7 +97,7 @@ public class Efectos {
     }
 
     static void dia(GuiGraphics g, Font f, String titulo, String frase, long t) {
-        int cx = g.guiWidth() / 2, y = g.guiHeight() / 4;
+        int cx = Cfg.w(g) / 2, y = Cfg.h(g) / 4;
         float ver = Math.min(Hud.suave(t / 500f), Hud.suave((4500 - t) / 600f));
         int alto = (int) (28 * ver);
         for (int i = 0; i < 20; i++) // banda oscura que se desvanece a los lados
@@ -73,7 +106,7 @@ public class Efectos {
         g.fill(cx - medio, y - 9, cx + medio, y - 8, 0xFFFFFFFF);
         g.fill(cx - medio, y + 35, cx + medio, y + 36, 0xFFFFFFFF);
         if (ver < 0.3f) return;
-        g.renderItem(new ItemStack(Items.CLOCK), cx - 8, y - 28);
+        item3d(g, new ItemStack(Items.CLOCK), cx, y - 20, 9, (t / 5f) % 360, 10);
         float escala = 2.6f;
         int x = -(int) (f.width(Hud.txt(titulo)) * escala) / 2;
         for (int i = 0; i < titulo.length(); i++) { // letras que caen una a una
@@ -94,7 +127,7 @@ public class Efectos {
 
     // tarjeta compacta bajo Jade: se nota sin tapar la vista
     static void muerte(GuiGraphics g, Font f, Hud.Muerte m, long t) {
-        int w = g.guiWidth(), h = g.guiHeight();
+        int w = Cfg.w(g), h = Cfg.h(g);
         if (t < 900) {
             int a = (int) (150 * (1 - t / 900f));
             for (int i = 0; i < 8; i++)
@@ -109,7 +142,7 @@ public class Efectos {
         Hud.sombra(g, x, y, an, 34);
         g.fill(x, y + 3, x + 2, y + 31, 0xFFE0262B);
         if (m.cara() != null) PlayerFaceRenderer.draw(g, m.cara(), x + 8, y + 5, 24);
-        else g.renderItem(new ItemStack(Items.SKELETON_SKULL), x + 12, y + 9);
+        else item3d(g, new ItemStack(Items.SKELETON_SKULL), x + 20, y + 17, 11, (t / 4f) % 360, 12);
         if (t > 700) g.fill(x + 8, y + 5, x + 32, y + 29, 0x66700000);
         int tx = x + 40;
         g.pose().pushPose();

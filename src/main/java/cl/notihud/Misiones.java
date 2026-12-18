@@ -17,22 +17,44 @@ import org.lwjgl.glfw.GLFW;
 import java.util.*;
 
 public class Misiones {
-    record Mision(int id, String cat, String titulo, String desc, String tipo, String obj, long meta, String icono, String premio) {}
+    record Mision(int id, String cat, String titulo, String desc, String tipo, String obj, long meta,
+                  String icono, String premio, int req, int tier) {}
 
+    static final int[] PTS = {0, 1, 2, 4, 7, 12, 20};
+    static final int[] COLOR = {0xFF9A9AA2, 0xFFFFFFFF, 0xFF55FF88, 0xFF55C8FF, 0xFFB070FF, 0xFFFFC83D, 0xFFFF5566};
     static final KeyMapping TECLA = new KeyMapping("key.notihud.misiones", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, "key.categories.notihud");
+    private static final Map<Integer, Mision> POR_ID = new HashMap<>();
+    private static final Map<Integer, Boolean> DISP = new HashMap<>();
     private static final Set<Integer> avisadas = new HashSet<>();
     private static boolean base;
-    private static int tic;
+    private static int tic, ultimo = -1;
 
-    // el progreso sale de las estadisticas reales del servidor; si un mod no esta, la mision se oculta
+    static { for (Mision m : Datos.TODAS) POR_ID.put(m.id(), m); }
+
+    // si falta el mod de una mision, se oculta
     static boolean disponible(Mision m) {
-        ResourceLocation r = new ResourceLocation(m.obj());
-        return switch (m.tipo()) {
-            case "kill" -> ForgeRegistries.ENTITY_TYPES.containsKey(r);
-            case "mine" -> ForgeRegistries.BLOCKS.containsKey(r);
-            case "craft", "use" -> ForgeRegistries.ITEMS.containsKey(r);
-            default -> BuiltInRegistries.CUSTOM_STAT.containsKey(r);
-        };
+        return DISP.computeIfAbsent(m.id(), k -> {
+            try {
+                ResourceLocation r = new ResourceLocation(m.obj());
+                return switch (m.tipo()) {
+                    case "kill" -> ForgeRegistries.ENTITY_TYPES.containsKey(r);
+                    case "mine" -> ForgeRegistries.BLOCKS.containsKey(r);
+                    case "craft", "use" -> ForgeRegistries.ITEMS.containsKey(r);
+                    default -> BuiltInRegistries.CUSTOM_STAT.containsKey(r);
+                };
+            } catch (Throwable t) { return false; }
+        });
+    }
+
+    static boolean desbloqueada(Mision m, Set<Integer> rec) {
+        if (m.req() == 0) return true;
+        Mision p = POR_ID.get(m.req());
+        return p == null || !disponible(p) || rec.contains(p.id());
+    }
+
+    static String requiere(Mision m) {
+        Mision p = POR_ID.get(m.req());
+        return p == null ? "" : p.titulo();
     }
 
     static long progreso(Mision m) {
@@ -57,8 +79,11 @@ public class Misiones {
     }
 
     static String fmt(Mision m, long v) {
-        if (m.obj().endsWith("_one_cm")) return v >= 100000 ? String.format("%.1f km", v / 100000.0) : (v / 100) + " m";
-        if (m.obj().endsWith("time_since_death") || m.obj().endsWith("play_time")) return (v / 1200) + " min";
+        String o = m.obj();
+        if (o.endsWith("_one_cm")) return v >= 100000 ? String.format("%.1f km", v / 100000.0) : (v / 100) + " m";
+        if (o.endsWith("time_since_death") || o.endsWith("play_time"))
+            return v >= 72000 ? String.format("%.1f h", v / 72000.0) : (v / 1200) + " min";
+        if (o.contains("damage")) return String.valueOf(v / 10);
         return String.valueOf(v);
     }
 
@@ -69,7 +94,7 @@ public class Misiones {
 
     private static String clave() {
         var s = Minecraft.getInstance().getCurrentServer();
-        return "misiones." + (s == null ? "local" : s.ip.replace(':', '_'));
+        return "misiones6." + (s == null ? "local" : s.ip.replace(':', '_'));
     }
 
     static Set<Integer> reclamadas() {
@@ -78,13 +103,48 @@ public class Misiones {
         return r;
     }
 
+    private static void guardar(Set<Integer> r) {
+        Extras.set(clave(), String.join(",", r.stream().map(String::valueOf).toList()));
+    }
+
+    static int puntos(Set<Integer> rec) {
+        int p = 0;
+        for (int id : rec) { Mision m = POR_ID.get(id); if (m != null) p += PTS[m.tier()]; }
+        return p;
+    }
+
+    static int rango(int pts) {
+        int r = 0;
+        for (int i = 0; i < Datos.UMBRAL.length; i++) if (pts >= Datos.UMBRAL[i]) r = i;
+        return r;
+    }
+
     // el servidor (datapack) revisa que no se repita; aqui solo se pide y se recuerda
     static void reclamar(Mision m) {
         Set<Integer> r = reclamadas();
+        if (r.contains(m.id()) || !desbloqueada(m, r) || progreso(m) < m.meta()) return;
+        int antes = rango(puntos(r));
         r.add(m.id());
-        Extras.set(clave(), String.join(",", r.stream().map(String::valueOf).toList()));
+        guardar(r);
+        ultimo = m.id();
         Minecraft.getInstance().player.connection.sendCommand("trigger nq_claim set " + m.id());
         Cliente.sonar(SoundEvents.PLAYER_LEVELUP, 1f, 0.7f);
+        if (rango(puntos(r)) > antes)
+            Hud.epico("¡NUEVO RANGO!", Datos.RANGOS[rango(puntos(r))], new ItemStack(Items.NETHER_STAR));
+    }
+
+    // si el servidor rechaza el canje (datapack ausente o aun no habilitado), se deshace
+    static void fallo(String key) {
+        if (ultimo > 0) { Set<Integer> r = reclamadas(); r.remove(ultimo); guardar(r); ultimo = -1; }
+        String t = key.equals("arguments.objective.notFound")
+                ? "El servidor no tiene el datapack de misiones (carpeta del mundo > datapacks)"
+                : "Espera un momento y vuelve a intentarlo";
+        Hud.aviso("MISIONES", t, new ItemStack(Items.BARRIER));
+    }
+
+    static void probar() {
+        var p = Minecraft.getInstance().player;
+        if (p != null) p.connection.sendCommand("trigger nq_claim set 999");
     }
 
     static void pedir() {
@@ -100,15 +160,21 @@ public class Misiones {
         if (tic % 600 == 1) pedir();
         if (tic % 600 == 40) {
             Set<Integer> rec = reclamadas();
+            List<Mision> nuevas = new ArrayList<>();
             for (Mision m : Datos.TODAS) {
-                if (!disponible(m) || rec.contains(m.id()) || progreso(m) < m.meta()) continue;
+                if (!disponible(m) || rec.contains(m.id()) || !desbloqueada(m, rec) || progreso(m) < m.meta()) continue;
                 // la primera pasada solo memoriza lo que ya estaba cumplido
-                if (avisadas.add(m.id()) && base) {
-                    Hud.epico("¡MISIÓN LISTA!", m.titulo() + "  ·  J para reclamar", icono(m));
-                    Cliente.sonar(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
-                }
+                if (avisadas.add(m.id()) && base) nuevas.add(m);
             }
             base = true;
+            if (nuevas.size() > 3) {
+                Hud.aviso("MISIONES LISTAS", nuevas.size() + " misiones esperan su recompensa  ·  J", new ItemStack(Items.WRITABLE_BOOK));
+                Cliente.sonar(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+            } else for (Mision m : nuevas) {
+                if (m.tier() >= 5) Hud.epico("¡MISIÓN LISTA!", m.titulo() + "  ·  J para reclamar", icono(m));
+                else Hud.aviso("MISIÓN LISTA", m.titulo() + "  ·  J para reclamar", icono(m));
+                Cliente.sonar(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+            }
         }
     }
 }

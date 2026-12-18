@@ -65,6 +65,7 @@ public class Cliente {
         String s = msg.getString().replaceAll("§.", "").trim();
         TranslatableContents t = msg.getContents() instanceof TranslatableContents c ? c : null;
         String key = t == null ? "" : t.getKey();
+        if (key.equals("arguments.objective.notFound") || key.startsWith("commands.trigger.failed")) { Misiones.fallo(key); return true; }
 
         if (key.startsWith("death.")) {
             Object[] a = t.getArgs();
@@ -95,6 +96,6 @@ public class Cliente {
     }
 
     static void sonar(SoundEvent s, float tono, float volumen) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(s, tono, volumen));
+        if (Cfg.volumen() > 0) Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(s, tono, volumen * Cfg.volumen()));
     }
 }
