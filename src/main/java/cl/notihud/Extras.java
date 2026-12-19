@@ -80,7 +80,7 @@ public class Extras {
     // F8 cambia de lado, F9 muestra u oculta panel y equipo
     private static void tecla(int k, int accion) {
         if (accion != GLFW.GLFW_PRESS || Minecraft.getInstance().screen != null) return;
-        if (k == GLFW.GLFW_KEY_F8) cfg.setProperty("izquierda", String.valueOf(!on("izquierda")));
+        if (k == GLFW.GLFW_KEY_F8) cfg.setProperty("avisos_pos", Cfg.s("avisos_pos").startsWith("izq") ? "der-arriba" : "izq-arriba");
         else if (k == GLFW.GLFW_KEY_F9) {
             String v = String.valueOf(!on("panel"));
             cfg.setProperty("panel", v);
@@ -121,6 +121,7 @@ public class Extras {
         if (ahora && !muerto) {
             BlockPos b = p.blockPosition();
             Hud.aviso("TU MUERTE", "X " + b.getX() + "  Y " + b.getY() + "  Z " + b.getZ() + "  (" + dim + ")", new ItemStack(net.minecraft.world.item.Items.COMPASS));
+            Guia.muerte(b, p.level().dimension().location().toString());
         }
         muerto = ahora;
         racha(hoy);
@@ -168,39 +169,47 @@ public class Extras {
                 g.renderOutline(i * 2, i * 2, w - i * 4, h - i * 4, ((a * (10 - i) / 10) << 24) | 0xE0262B);
         }
 
-        int base = h - 6;
-        if (on("panel")) {
-            long hora = (mc.level.getDayTime() + 6000) % 24000;
-            var yo = mc.getConnection().getPlayerInfo(p.getUUID());
-            var linea1 = Hud.txt("DÍA " + dia + "  ·  " + String.format("%02d:%02d", hora / 1000, hora % 1000 * 60 / 1000)
-                    + "  ·  racha " + racha(dia));
-            var linea2 = Hud.txt(mc.getConnection().getOnlinePlayers().size() + " en línea  ·  "
-                    + (yo == null ? 0 : yo.getLatency()) + " ms  ·  " + mc.getFps() + " fps");
-            int an = Math.max(f.width(linea1), f.width(linea2)) + 14;
-            Hud.sombra(g, w - an - 6, base - 27, an, 26);
-            g.drawString(f, linea1, w - an + 1, base - 23, 0xFFFFFFFF, true);
-            g.fill(w - an + 1, base - 13, w - 13, base - 12, 0x59FFFFFF);
-            g.drawString(f, linea2, w - an + 1, base - 10, 0xFFC8C8D2, true);
-            base -= 32;
-        }
-        if (on("equipo")) {
-            List<ItemStack> l = equipo();
-            for (int i = l.size() - 1; i >= 0; i--) {
-                ItemStack s = l.get(i);
-                base -= 20;
-                Hud.sombra(g, w - 54, base, 48, 18);
-                g.renderItem(s, w - 52, base + 1);
-                int pc = s.isDamageableItem() ? porcentaje(s) : -1;
-                String t = pc < 0 ? "x" + s.getCount() : pc + "%";
-                g.drawString(f, Hud.txt(t), w - 33, base + 5, pc >= 0 && pc <= 10 ? 0xFFFF5555 : 0xFFFFFFFF, true);
-                if (pc >= 0) g.fill(w - 52, base + 15, w - 52 + 16 * pc / 100, base + 16,
-                        pc > 50 ? 0xFF55FF88 : pc > 20 ? 0xFFFFC83D : 0xFFFF5555);
+        Cfg.escalado(g, gg -> {
+            int vw = Cfg.w(gg), vh = Cfg.h(gg), panelH = 26, off = 6;
+            String ps = Cfg.s("panel_pos");
+            if (on("panel")) {
+                long hora = (mc.level.getDayTime() + 6000) % 24000;
+                var yo = mc.getConnection().getPlayerInfo(p.getUUID());
+                var linea1 = Hud.txt("DÍA " + dia + "  ·  " + String.format("%02d:%02d", hora / 1000, hora % 1000 * 60 / 1000)
+                        + "  ·  racha " + racha(dia));
+                var linea2 = Hud.txt(mc.getConnection().getOnlinePlayers().size() + " en línea  ·  "
+                        + (yo == null ? 0 : yo.getLatency()) + " ms  ·  " + mc.getFps() + " fps");
+                int an = Math.max(f.width(linea1), f.width(linea2)) + 14;
+                int[] xy = Cfg.pos(ps, an, panelH, off, vw, vh);
+                Hud.sombra(gg, xy[0], xy[1], an, panelH);
+                gg.fill(xy[0], xy[1] + 4, xy[0] + 2, xy[1] + panelH - 4, Cfg.acento());
+                gg.drawString(f, linea1, xy[0] + 7, xy[1] + 3, 0xFFFFFFFF, true);
+                gg.fill(xy[0] + 7, xy[1] + 13, xy[0] + an - 7, xy[1] + 14, 0x59FFFFFF);
+                gg.drawString(f, linea2, xy[0] + 7, xy[1] + 16, 0xFFC8C8D2, true);
             }
-        }
+            if (on("equipo")) {
+                List<ItemStack> l = equipo();
+                if (!l.isEmpty()) {
+                    int alto = l.size() * 20 - 2;
+                    int[] xy = Cfg.pos(ps, 50, alto, on("panel") ? off + panelH + 6 : off, vw, vh);
+                    for (int i = 0; i < l.size(); i++) {
+                        ItemStack s = l.get(i);
+                        int y = xy[1] + i * 20, x = xy[0];
+                        Hud.sombra(gg, x, y, 50, 18);
+                        gg.renderItem(s, x + 2, y + 1);
+                        int pc = s.isDamageableItem() ? porcentaje(s) : -1;
+                        String tx = pc < 0 ? "x" + s.getCount() : pc + "%";
+                        gg.drawString(f, Hud.txt(tx), x + 21, y + 5, pc >= 0 && pc <= 10 ? 0xFFFF5555 : 0xFFFFFFFF, true);
+                        if (pc >= 0) gg.fill(x + 2, y + 15, x + 2 + 16 * pc / 100, y + 16,
+                                pc > 50 ? 0xFF55FF88 : pc > 20 ? 0xFFFFC83D : 0xFFFF5555);
+                    }
+                }
+            }
+        });
 
         long t = Util.getMillis() - inicioBanner;
         if (t < 4500 && Hud.muerte == null && !banner.isEmpty()) {
-            Efectos.dia(g, f, banner, sub, t);
+            Cfg.escalado(g, gg -> Efectos.dia(gg, f, banner, sub, t));
         }
     }
 }

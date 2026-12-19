@@ -12,6 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -39,14 +40,22 @@ public class Cliente {
         Extras.iniciar();
         Mas.iniciar();
         Lista.iniciar();
-        FMLJavaModLoadingContext.get().getModEventBus().addListener((RegisterKeyMappingsEvent e) -> e.register(Misiones.TECLA));
+        FMLJavaModLoadingContext.get().getModEventBus().addListener((RegisterKeyMappingsEvent e) -> { e.register(Misiones.TECLA); e.register(Guia.TECLA_PING); e.register(AjustesPantalla.TECLA); });
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> {
-            if (e.phase == TickEvent.Phase.END) seguro(Misiones::tick);
+            if (e.phase == TickEvent.Phase.END) { seguro(Misiones::tick); seguro(Guia::tick); }
         });
         MinecraftForge.EVENT_BUS.addListener((ClientChatReceivedEvent.System e) -> {
-            if (!e.isOverlay() && alHud(e.getMessage())) e.setCanceled(true);
+            if (e.isOverlay()) { // barra de acción de otros mods → pastilla con estilo NotiHUD
+                if (Cfg.b("alertas_mod")) { Alertas.accion(e.getMessage()); e.setCanceled(true); }
+            } else if (alHud(e.getMessage())) e.setCanceled(true);
         });
-        MinecraftForge.EVENT_BUS.addListener((RenderGuiEvent.Post e) -> seguro(() -> Hud.dibujar(e.getGuiGraphics())));
+        MinecraftForge.EVENT_BUS.addListener((ClientChatReceivedEvent.Player e) -> {
+            if (Guia.recibir(e.getMessage().getString(), e.getSender())) e.setCanceled(true);
+        });
+        MinecraftForge.EVENT_BUS.addListener((RenderLevelStageEvent e) -> seguro(() -> Guia.mundo(e)));
+        MinecraftForge.EVENT_BUS.addListener((RenderGuiEvent.Post e) -> seguro(() -> Cfg.escalado(e.getGuiGraphics(), g -> {
+            Hud.dibujar(g); Tracker.dibujar(g); Guia.dibujar(g); Alertas.dibujar(g);
+        })));
     }
 
     // config/notihud.txt: una expresion regular por linea; lo que coincida se queda en el chat
@@ -67,7 +76,9 @@ public class Cliente {
         String key = t == null ? "" : t.getKey();
         if (key.equals("arguments.objective.notFound") || key.startsWith("commands.trigger.failed")) { Misiones.fallo(key); return true; }
 
+        if (Guia.recibir(s, null)) return true;
         if (key.startsWith("death.")) {
+            if (!Cfg.b("muerte_tarjeta")) return false;
             Object[] a = t.getArgs();
             String victima = a.length == 0 ? "???" : a[0] instanceof Component x ? x.getString() : String.valueOf(a[0]);
             int n = Extras.contarMuerte(victima);
@@ -75,6 +86,7 @@ public class Cliente {
             sonar(SoundEvents.LIGHTNING_BOLT_THUNDER, 0.8f, 0.6f);
             return true;
         }
+        if (!Cfg.b("avisos")) return false;
         // chat de jugadores y respuestas largas (/help, listas) se quedan en el chat
         if (s.isEmpty() || s.length() > 160 || s.contains("\n")) return false;
         for (Pattern p : EN_CHAT) if (p.matcher(s).find()) return false;

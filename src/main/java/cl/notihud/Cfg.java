@@ -93,6 +93,17 @@ public class Cfg {
     static int w(GuiGraphics g) { return (int) (g.guiWidth() / escala(g)); }
     static int h(GuiGraphics g) { return (int) (g.guiHeight() / escala(g)); }
 
+    /** Recorte (scissor) correcto aunque el HUD esté escalado. */
+    static void sc(GuiGraphics g, int x0, int y0, int x1, int y1) {
+        var m = g.pose().last().pose();
+        var a = m.transformPosition(new org.joml.Vector3f(x0, y0, 0));
+        var b = m.transformPosition(new org.joml.Vector3f(x1, y1, 0));
+        g.enableScissor(Math.round(a.x), Math.round(a.y), Math.round(b.x), Math.round(b.y));
+    }
+
+    /** Recorte en coordenadas normales de pantalla (sin escala del HUD). */
+    static void sc2(GuiGraphics g, int x0, int y0, int x1, int y1) { g.enableScissor(x0, y0, x1, y1); }
+
     static void escalado(GuiGraphics g, Consumer<GuiGraphics> dibujo) {
         float es = escala(g);
         g.pose().pushPose();

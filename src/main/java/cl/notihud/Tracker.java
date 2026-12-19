@@ -57,9 +57,9 @@ public class Tracker {
             g.renderOutline(x, y, an, alto, borde);
             g.fill(x, y + 3, x + 2, y + alto - 3, lista ? 0xFFFFC83D : Cfg.acento());
             Efectos.item3d(g, Misiones.icono(m), x + 18, y + 17, 8, (float) Math.sin(ahora / 700.0 + i) * 30f, 12f);
-            g.enableScissor(x + 32, y, x + an - 4, y + alto);
+            Cfg.sc(g, x + 32, y, x + an - 4, y + alto);
             g.drawString(f, Hud.txt(m.titulo().toUpperCase(Locale.ROOT)), x + 34, y + 4, 0xFFFFFFFF, true);
-            g.enableScissor(x + 32, y, x + an - 4, y + alto);
+            Cfg.sc(g, x + 32, y, x + an - 4, y + alto);
             var txt = Hud.txt(lista ? "¡LISTA!  ·  abre el menú" : Misiones.fmt(m, Math.min(prog, m.meta())) + " / " + Misiones.fmt(m, m.meta()));
             g.drawString(f, txt, x + 34, y + 14, lista ? 0xFFFFC83D : 0xFFC8C8D2, true);
             g.disableScissor();

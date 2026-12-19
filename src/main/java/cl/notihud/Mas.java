@@ -103,7 +103,7 @@ public class Mas {
         var f = mc.font;
         int w = g.guiWidth(), cx = w / 2;
 
-        if (jefe != null) {
+        if (jefe != null && Cfg.b("jefes")) {
             int an = Math.min(220, w / 2), x = cx - an / 2;
             int y = 24 - (int) ((1 - Hud.atras((System.currentTimeMillis() - jefeDesde) / 700f)) * 50);
             float vida = Math.max(0, Math.min(1, jefe.getHealth() / jefe.getMaxHealth()));

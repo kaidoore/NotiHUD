@@ -18,7 +18,7 @@ import java.util.*;
 
 public class Misiones {
     record Mision(int id, String cat, String titulo, String desc, String tipo, String obj, long meta,
-                  String icono, String premio, int req, int tier) {}
+                  String icono, String premio, String items, int req, int tier) {}
 
     static final int[] PTS = {0, 1, 2, 4, 7, 12, 20};
     static final int[] COLOR = {0xFF9A9AA2, 0xFFFFFFFF, 0xFF55FF88, 0xFF55C8FF, 0xFFB070FF, 0xFFFFC83D, 0xFFFF5566};
@@ -92,7 +92,7 @@ public class Misiones {
         return ForgeRegistries.ITEMS.containsKey(r) ? new ItemStack(ForgeRegistries.ITEMS.getValue(r)) : new ItemStack(Items.PAPER);
     }
 
-    private static String clave() {
+    static String clave() {
         var s = Minecraft.getInstance().getCurrentServer();
         return "misiones6." + (s == null ? "local" : s.ip.replace(':', '_'));
     }
@@ -127,6 +127,7 @@ public class Misiones {
         r.add(m.id());
         guardar(r);
         ultimo = m.id();
+        if (Tracker.sigue(m.id())) Tracker.alternar(m.id());
         Minecraft.getInstance().player.connection.sendCommand("trigger nq_claim set " + m.id());
         Cliente.sonar(SoundEvents.PLAYER_LEVELUP, 1f, 0.7f);
         if (rango(puntos(r)) > antes)
@@ -156,6 +157,7 @@ public class Misiones {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) { avisadas.clear(); base = false; tic = 0; return; }
         while (TECLA.consumeClick()) if (mc.screen == null) mc.setScreen(new PantallaMisiones());
+        while (AjustesPantalla.TECLA.consumeClick()) if (mc.screen == null) mc.setScreen(new AjustesPantalla());
         tic++;
         if (tic % 600 == 1) pedir();
         if (tic % 600 == 40) {
