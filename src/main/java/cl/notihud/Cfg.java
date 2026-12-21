@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 public class Cfg {
     record Op(String k, String nombre, String tipo, String def, int min, int max, String[] ops, int sec) {}
 
-    static final String[] SECCIONES = {"GENERAL", "AVISOS", "PANEL", "SEGUIMIENTO", "MUERTE Y PING", "EXTRAS"};
+    static final String[] SECCIONES = {"GENERAL", "AVISOS", "PANEL", "SEGUIMIENTO", "MUERTE Y PING", "EXTRAS", "RULETA"};
     static final String[] ESQ = {"der-arriba", "izq-arriba", "der-abajo", "izq-abajo", "centro-arriba"};
     static final String[] ESQ_NOMBRE = {"Derecha arriba", "Izquierda arriba", "Derecha abajo", "Izquierda abajo", "Centro arriba"};
     static final int[] PALETA = {0xFFFFFFFF, 0xFFFFC83D, 0xFFE0262B, 0xFF00E5FF, 0xFF55FF88, 0xFFB66DFF, 0xFFFF7AC8, 0xFFFF8A3D};
@@ -59,6 +59,13 @@ public class Cfg {
 
         b("titulos", "Títulos de día/dimensión", true, 5);
         b("vida_baja", "Alerta de vida baja", true, 5);
+
+        b("ruleta_mover", "Mover y reducir la ruleta de Dedsafio", true, 6);
+        i("ruleta_x", "Posición horizontal (% de la pantalla)", 88, 0, 100, 6);
+        i("ruleta_y", "Posición vertical (% de la pantalla)", 24, 0, 100, 6);
+        i("ruleta_esc", "Tamaño de la ruleta (%)", 55, 20, 150, 6);
+        b("ruleta_mini", "Usar siempre la versión mini", false, 6);
+        i("ruleta_guias", "Ruletas de guía: 0 siempre · 1 una vez · 2 nunca", 1, 0, 2, 6);
     }
 
     static String def(String k) { for (Op o : OPS) if (o.k().equals(k)) return o.def(); return ""; }

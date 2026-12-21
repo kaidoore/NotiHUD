@@ -38,6 +38,7 @@ public class Cliente {
     static void iniciar() {
         cargarFiltros();
         Extras.iniciar();
+        RuletaCompat.iniciar();
         Mas.iniciar();
         Lista.iniciar();
         FMLJavaModLoadingContext.get().getModEventBus().addListener((RegisterKeyMappingsEvent e) -> { e.register(Misiones.TECLA); e.register(Guia.TECLA_PING); e.register(AjustesPantalla.TECLA); });
