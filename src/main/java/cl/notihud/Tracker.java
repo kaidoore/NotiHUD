@@ -26,6 +26,7 @@ public class Tracker {
             while (l.size() > Cfg.i("seguir_max")) l.remove(0);
         }
         Extras.set("seguidas", String.join(",", l.stream().map(String::valueOf).toList()));
+        Misiones.pedir(); // refresca ya el progreso
         Cliente.sonar(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1.6f, 0.4f);
     }
 

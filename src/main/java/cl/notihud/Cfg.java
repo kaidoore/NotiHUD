@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 public class Cfg {
     record Op(String k, String nombre, String tipo, String def, int min, int max, String[] ops, int sec) {}
 
-    static final String[] SECCIONES = {"GENERAL", "AVISOS", "PANEL", "SEGUIMIENTO", "MUERTE Y PING", "EXTRAS", "RULETA"};
+    static final String[] SECCIONES = {"GENERAL", "AVISOS", "PANEL", "SEGUIMIENTO", "MUERTE Y PING", "EXTRAS", "RULETA", "CHAT"};
     static final String[] ESQ = {"der-arriba", "izq-arriba", "der-abajo", "izq-abajo", "centro-arriba"};
     static final String[] ESQ_NOMBRE = {"Derecha arriba", "Izquierda arriba", "Derecha abajo", "Izquierda abajo", "Centro arriba"};
     static final int[] PALETA = {0xFFFFFFFF, 0xFFFFC83D, 0xFFE0262B, 0xFF00E5FF, 0xFF55FF88, 0xFFB66DFF, 0xFFFF7AC8, 0xFFFF8A3D};
@@ -28,6 +28,7 @@ public class Cfg {
         c("fondo", "Color del fondo", 0, 0);
         i("fondo_op", "Opacidad del fondo (%)", 94, 30, 100, 0);
         i("sonidos", "Volumen de sonidos (%)", 100, 0, 100, 0);
+        i("margen", "Margen respecto a los bordes (px)", 14, 0, 60, 0);
         b("anim", "Animaciones suaves", true, 0);
         b("efectos3d", "Objetos 3D que giran", true, 0);
 
@@ -37,6 +38,8 @@ public class Cfg {
         i("avisos_dur", "Duración (segundos)", 5, 2, 12, 1);
         i("avisos_max", "Avisos a la vez", 3, 1, 5, 1);
         b("alertas_mod", "Alertas de mods con estilo NotiHUD", true, 1);
+        b("chat_solo", "Dejar en el chat lo que parezca chat", true, 1);
+        i("misiones_otros_min", "Misiones de otros: nivel mínimo (7 = ocultar)", 3, 1, 7, 1);
         b("ocultar_toasts", "Ocultar cartelitos originales", true, 1);
 
         b("panel", "Panel de día/hora/ping", true, 2);
@@ -60,10 +63,19 @@ public class Cfg {
         b("titulos", "Títulos de día/dimensión", true, 5);
         b("vida_baja", "Alerta de vida baja", true, 5);
 
+        b("chat_nh", "Chat con diseño NotiHUD", true, 7);
+        i("chat_ancho", "Ancho del chat (px)", 300, 160, 600, 7);
+        i("chat_lineas", "Líneas visibles (cerrado)", 7, 3, 16, 7);
+        i("chat_tiempo", "Segundos hasta ocultarse", 10, 3, 60, 7);
+        i("chat_escala", "Tamaño del chat (%)", 100, 60, 160, 7);
+        b("chat_cabezas", "Cabezas de jugadores", true, 7);
+        b("chat_hora", "Mostrar la hora", false, 7);
+
         b("ruleta_mover", "Mover y reducir la ruleta de Dedsafio", true, 6);
         i("ruleta_x", "Posición horizontal (% de la pantalla)", 88, 0, 100, 6);
         i("ruleta_y", "Posición vertical (% de la pantalla)", 24, 0, 100, 6);
         i("ruleta_esc", "Tamaño de la ruleta (%)", 55, 20, 150, 6);
+        b("ruleta_escenas", "Escenas a pantalla completa (nutria, calavera, Revill) intactas", true, 6);
         b("ruleta_mini", "Usar siempre la versión mini", false, 6);
         i("ruleta_guias", "Ruletas de guía: 0 siempre · 1 una vez · 2 nunca", 1, 0, 2, 6);
     }
@@ -119,9 +131,19 @@ public class Cfg {
     }
 
     /** Esquina → coordenadas. off es la separación vertical desde el borde (arriba o abajo). */
+    static int alfa(int color, float a) { return (((int) ((color >>> 24) * Math.max(0f, Math.min(1f, a)))) << 24) | (color & 0xFFFFFF); }
+
+    static int mezcla(int c1, int c2, float t) {
+        t = Math.max(0f, Math.min(1f, t));
+        int a = (int) ((c1 >>> 24) + ((c2 >>> 24) - (c1 >>> 24)) * t), r = (int) (((c1 >> 16) & 255) + (((c2 >> 16) & 255) - ((c1 >> 16) & 255)) * t);
+        int g = (int) (((c1 >> 8) & 255) + (((c2 >> 8) & 255) - ((c1 >> 8) & 255)) * t), b = (int) ((c1 & 255) + ((c2 & 255) - (c1 & 255)) * t);
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
     static int[] pos(String pos, int ancho, int alto, int off, int vw, int vh) {
-        int x = pos.startsWith("izq") ? 6 : pos.startsWith("centro") ? (vw - ancho) / 2 : vw - ancho - 6;
-        int y = pos.endsWith("abajo") ? vh - alto - Math.min(off, vh / 3) : Math.min(off, vh - alto);
+        int m = i("margen"), ex = Math.max(0, off - 6);
+        int x = pos.startsWith("izq") ? m : pos.startsWith("centro") ? (vw - ancho) / 2 : vw - ancho - m;
+        int y = pos.endsWith("abajo") ? vh - alto - Math.min(m + ex, vh / 3) : Math.min(m + ex, Math.max(0, vh - alto));
         return new int[]{x, y};
     }
 }

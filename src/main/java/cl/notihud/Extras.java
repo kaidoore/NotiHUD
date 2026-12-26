@@ -179,23 +179,25 @@ public class Extras {
                         + "  ·  racha " + racha(dia));
                 var linea2 = Hud.txt(mc.getConnection().getOnlinePlayers().size() + " en línea  ·  "
                         + (yo == null ? 0 : yo.getLatency()) + " ms  ·  " + mc.getFps() + " fps");
-                int an = Math.max(f.width(linea1), f.width(linea2)) + 14;
+                int an = Math.max(f.width(linea1), f.width(linea2)) + 22;
                 int[] xy = Cfg.pos(ps, an, panelH, off, vw, vh);
                 Hud.sombra(gg, xy[0], xy[1], an, panelH);
                 gg.fill(xy[0], xy[1] + 4, xy[0] + 2, xy[1] + panelH - 4, Cfg.acento());
-                gg.drawString(f, linea1, xy[0] + 7, xy[1] + 3, 0xFFFFFFFF, true);
-                gg.fill(xy[0] + 7, xy[1] + 13, xy[0] + an - 7, xy[1] + 14, 0x59FFFFFF);
-                gg.drawString(f, linea2, xy[0] + 7, xy[1] + 16, 0xFFC8C8D2, true);
+                gg.drawString(f, linea1, xy[0] + 10, xy[1] + 3, 0xFFFFFFFF, true);
+                gg.fill(xy[0] + 10, xy[1] + 13, xy[0] + an - 10, xy[1] + 14, 0x59FFFFFF);
+                gg.drawString(f, linea2, xy[0] + 10, xy[1] + 16, 0xFFC8C8D2, true);
             }
             if (on("equipo")) {
                 List<ItemStack> l = equipo();
                 if (!l.isEmpty()) {
                     int alto = l.size() * 20 - 2;
-                    int[] xy = Cfg.pos(ps, 50, alto, on("panel") ? off + panelH + 6 : off, vw, vh);
+                    int anE = 52;
+                    for (ItemStack q : l) anE = Math.max(anE, 26 + f.width(Hud.txt(q.isDamageableItem() ? "100%" : "x" + q.getCount())) + 8);
+                    int[] xy = Cfg.pos(ps, anE, alto, on("panel") ? off + panelH + 6 : off, vw, vh);
                     for (int i = 0; i < l.size(); i++) {
                         ItemStack s = l.get(i);
                         int y = xy[1] + i * 20, x = xy[0];
-                        Hud.sombra(gg, x, y, 50, 18);
+                        Hud.sombra(gg, x, y, anE, 18);
                         gg.renderItem(s, x + 2, y + 1);
                         int pc = s.isDamageableItem() ? porcentaje(s) : -1;
                         String tx = pc < 0 ? "x" + s.getCount() : pc + "%";

@@ -21,6 +21,7 @@ import net.minecraftforge.event.TickEvent;
 
 import java.nio.file.*;
 import java.util.*;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class Cliente {
@@ -39,9 +40,10 @@ public class Cliente {
         cargarFiltros();
         Extras.iniciar();
         RuletaCompat.iniciar();
+        ChatNH.iniciar();
         Mas.iniciar();
         Lista.iniciar();
-        FMLJavaModLoadingContext.get().getModEventBus().addListener((RegisterKeyMappingsEvent e) -> { e.register(Misiones.TECLA); e.register(Guia.TECLA_PING); e.register(AjustesPantalla.TECLA); });
+        FMLJavaModLoadingContext.get().getModEventBus().addListener((RegisterKeyMappingsEvent e) -> { e.register(Misiones.TECLA); e.register(Guia.TECLA_PING); e.register(AjustesPantalla.TECLA); e.register(NovedadesPantalla.TECLA); });
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> {
             if (e.phase == TickEvent.Phase.END) { seguro(Misiones::tick); seguro(Guia::tick); }
         });
@@ -71,12 +73,62 @@ public class Cliente {
         }
     }
 
+    private static final Pattern MISION = Pattern.compile("^(.+?) completó la misión «(.+)» \\(NV (\\d)\\)$");
+    private static final Pattern RANGO = Pattern.compile("^(.+?) alcanzó el rango (.+)$");
+    private static final Pattern CHAT_RE = Pattern.compile("^((?:\\[[^\\]]{1,24}\\]\\s*)*)([^\\s:»>\\[\\]]{1,24})\\s?[:»>]\\s");
+    private static final Pattern ETIQUETA_CHAT = Pattern.compile("(?i)hermandad|team|equipo|clan|guild|global|local|chat|mp|pm|susurro");
+
+    private static boolean esDedsafio(Component c) {
+        if (c.getContents() instanceof TranslatableContents t) {
+            if (t.getKey().contains("customgear")) return true;
+            for (Object a : t.getArgs()) if (a instanceof Component x && esDedsafio(x)) return true;
+        }
+        for (Component h : c.getSiblings()) if (esDedsafio(h)) return true;
+        return false;
+    }
+
+    /** ¿Parece el mensaje de un jugador (chat normal, de hermandad o de equipo)? */
+    private static boolean pareceChat(String s) {
+        if (s.startsWith("<")) return true;
+        Matcher m = CHAT_RE.matcher(s);
+        if (!m.find()) return false;
+        if (ETIQUETA_CHAT.matcher(m.group(1)).find()) return true;
+        var red = Minecraft.getInstance().getConnection();
+        if (red != null) for (PlayerInfo p : red.getOnlinePlayers()) if (p.getProfile().getName().equalsIgnoreCase(m.group(2))) return true;
+        return false;
+    }
+
+    private static void misionCompletada(String quien, String titulo, int tier) {
+        var yo = Minecraft.getInstance().player;
+        boolean propio = yo != null && yo.getGameProfile().getName().equals(quien);
+        if (!propio && tier < Cfg.i("misiones_otros_min")) return;
+        var mi = Misiones.porTitulo(titulo);
+        ItemStack ic = mi != null ? Misiones.icono(mi) : new ItemStack(Items.WRITABLE_BOOK);
+        if (tier >= 5) Hud.epico(propio ? "¡MISIÓN COMPLETADA!" : quien.toUpperCase() + " COMPLETÓ", titulo, ic);
+        else Hud.aviso(propio ? "MISIÓN COMPLETADA" : "MISIÓN DEL SERVIDOR", propio ? titulo + "  ·  NV " + tier : quien + " completó «" + titulo + "»", ic);
+        sonar(SoundEvents.PLAYER_LEVELUP, propio ? 1f : 1.4f, propio ? 0.5f : 0.25f);
+    }
+
+    private static void rangoSubido(String quien, String rango) {
+        var yo = Minecraft.getInstance().player;
+        boolean propio = yo != null && yo.getGameProfile().getName().equals(quien);
+        if (propio) Hud.epico("¡NUEVO RANGO!", rango, new ItemStack(Items.NETHER_STAR));
+        else Hud.aviso("NUEVO RANGO", quien + " alcanzó el rango " + rango, new ItemStack(Items.NETHER_STAR));
+        sonar(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1f, 0.7f);
+    }
+
     private static boolean alHud(Component msg) {
         String s = msg.getString().replaceAll("§.", "").trim();
         TranslatableContents t = msg.getContents() instanceof TranslatableContents c ? c : null;
         String key = t == null ? "" : t.getKey();
         if (key.equals("arguments.objective.notFound") || key.startsWith("commands.trigger.failed")) { Misiones.fallo(key); return true; }
 
+        // avisos a operadores por el datapack de misiones: "[Admin: Se ha activado el desencadenante [nq_claim]...]"
+        if (s.contains("nq_claim")) return true;
+        Matcher mq = MISION.matcher(s);
+        if (mq.matches()) { misionCompletada(mq.group(1), mq.group(2), Integer.parseInt(mq.group(3))); return true; }
+        Matcher mr = RANGO.matcher(s);
+        if (mr.matches()) { rangoSubido(mr.group(1), mr.group(2)); return true; }
         if (Guia.recibir(s, null)) return true;
         if (key.startsWith("death.")) {
             if (!Cfg.b("muerte_tarjeta")) return false;
@@ -89,13 +141,20 @@ public class Cliente {
         }
         if (!Cfg.b("avisos")) return false;
         // chat de jugadores y respuestas largas (/help, listas) se quedan en el chat
-        if (s.isEmpty() || s.length() > 160 || s.contains("\n")) return false;
-        for (Pattern p : EN_CHAT) if (p.matcher(s).find()) return false;
+        boolean dedsafio = esDedsafio(msg);
+        if (!dedsafio) {
+            if (Cfg.b("chat_solo") && pareceChat(s)) return false;
+            if (s.isEmpty() || s.length() > 160 || s.contains("\n")) return false;
+            for (Pattern p : EN_CHAT) if (p.matcher(s).find()) return false;
+        } else if (!s.isEmpty()) Novedades.agregar("SERVIDOR", "Dedsafio", s);
+        if (s.isEmpty()) return false;
+        String corto = s.length() > 220 ? s.substring(0, 217) + "…" : s;
 
         if (key.startsWith("chat.type.advancement")) { Logros.recibir(key, t.getArgs(), s); return true; }
         else if (key.startsWith("multiplayer.player.joined")) Hud.aviso("SE CONECTÓ", s, new ItemStack(Items.EMERALD));
         else if (key.startsWith("multiplayer.player.left")) Hud.aviso("SE FUE", s, new ItemStack(Items.OAK_DOOR));
-        else Hud.aviso("SERVIDOR", s, new ItemStack(Items.BELL));
+        else if (dedsafio) Hud.aviso("DEDSAFIO", corto, new ItemStack(Items.TOTEM_OF_UNDYING));
+        else Hud.aviso("SERVIDOR", corto, new ItemStack(Items.BELL));
         sonar(SoundEvents.NOTE_BLOCK_BELL.value(), 1.4f, 0.2f);
         return true;
     }

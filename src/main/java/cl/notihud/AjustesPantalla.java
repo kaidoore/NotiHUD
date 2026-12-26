@@ -14,14 +14,13 @@ import org.lwjgl.glfw.GLFW;
 import java.util.*;
 
 /** Ajustes del HUD: se arman solos a partir de la lista de opciones de Cfg. Los cambios se ven al instante. */
-public class AjustesPantalla extends Screen {
+public class AjustesPantalla extends PantallaBase {
     static final KeyMapping TECLA = new KeyMapping("key.notihud.ajustes", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, "key.categories.notihud");
     private record Zona(int x, int y, int w, int h, Runnable r) {
         boolean dentro(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
     }
     private final List<Zona> zonas = new ArrayList<>();
     private final Map<String, Float> anim = new HashMap<>();
-    private final long abierto = Util.getMillis();
     private int sec = 0, arrastra = -1, ly0, ly1, sx0, sw;
     private float scroll;
     private List<Cfg.Op> filas = List.of();
@@ -40,13 +39,14 @@ public class AjustesPantalla extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         zonas.clear();
-        float ver = Hud.suave((Util.getMillis() - abierto) / 280f);
+        float ver = ver();
         int pw = Math.min(500, width - 16), ph = Math.min(height - 16, 350);
         int px = (width - pw) / 2, py = (height - ph) / 2 + (int) ((1 - ver) * 14);
         g.fill(0, 0, width, height, ((int) (110 * ver) << 24));
         Hud.sombra(g, px, py, pw, ph);
         g.fillGradient(px + 2, py + 2, px + pw - 2, py + 40, Cfg.acento(0x30), 0x00000000);
         g.renderOutline(px, py, pw, ph, Cfg.acento(0x66));
+        ambiente(g, px, py, pw, ph, Util.getMillis(), ver);
         g.pose().pushPose();
         g.pose().translate(px + 12, py + 8, 0);
         g.pose().scale(1.4f, 1.4f, 1);
@@ -62,7 +62,7 @@ public class AjustesPantalla extends Screen {
             var c = Hud.txt(Cfg.SECCIONES[i]);
             int w = font.width(c) + 12;
             boolean sel = i == sec, hov = mx >= tx && mx < tx + w && my >= ty && my < ty + 14;
-            Hud.redondo(g, tx, ty, w, 14, sel ? Cfg.acento() : hov ? 0xFF55555E : 0xFF2A2A32);
+            Hud.redondo(g, tx, ty, w, 14, sel ? Cfg.acento() : Cfg.mezcla(0xFF2A2A32, 0xFF55555E, anim.hover("t" + i, hov)));
             g.drawString(font, c, tx + 6, ty + 3, sel ? 0xFF0A0A0E : 0xFFFFFFFF, false);
             zonas.add(new Zona(tx, ty, w, 14, () -> { sec = idx; scroll = 0; }));
             tx += w + 3;
@@ -86,12 +86,13 @@ public class AjustesPantalla extends Screen {
 
         // botones inferiores
         int by = py + ph - 24, bx = px + 12;
-        bx = boton(g, "PROBAR AVISO", bx, by, mx, my, () -> {
+        bx = boton(g, "AVISO", bx, by, mx, my, () -> {
             Hud.aviso("PRUEBA", "Así se ve un aviso del servidor", new ItemStack(Items.BELL));
             Cliente.sonar(SoundEvents.NOTE_BLOCK_BELL.value(), 1.4f, 0.2f);
         });
-        bx = boton(g, "PROBAR MARCADOR", bx, by, mx, my, Guia::demo);
-        bx = boton(g, "RESTABLECER SECCIÓN", bx, by, mx, my, () -> { for (Cfg.Op o : deSeccion()) Cfg.set(o.k(), o.def()); });
+        bx = boton(g, "MARCADOR", bx, by, mx, my, Guia::demo);
+        bx = boton(g, "MISIONES", bx, by, mx, my, Misiones::probar);
+        bx = boton(g, "RESTABLECER", bx, by, mx, my, () -> { for (Cfg.Op o : deSeccion()) Cfg.set(o.k(), o.def()); });
         var cerrar = Hud.txt("CERRAR");
         int cw = font.width(cerrar) + 16, cx = px + pw - 12 - cw;
         boolean hc = mx >= cx && mx < cx + cw && my >= by && my < by + 16;
@@ -104,7 +105,7 @@ public class AjustesPantalla extends Screen {
         var c = Hud.txt(t);
         int w = font.width(c) + 14;
         boolean hov = mx >= x && mx < x + w && my >= y && my < y + 16;
-        Hud.redondo(g, x, y, w, 16, hov ? 0xFF55555E : 0xFF2A2A32);
+        Hud.redondo(g, x, y, w, 16, Cfg.mezcla(0xFF2A2A32, 0xFF55555E, anim.hover("b" + t, hov)));
         g.drawString(font, c, x + 7, y + 4, 0xFFFFFFFF, false);
         zonas.add(new Zona(x, y, w, 16, r));
         return x + w + 4;
@@ -112,7 +113,7 @@ public class AjustesPantalla extends Screen {
 
     private void fila(GuiGraphics g, Cfg.Op o, int i, int x, int y, int w, int mx, int my) {
         boolean hov = my >= y && my < y + 24 && my > ly0 && my < ly1 && mx >= x && mx < x + w;
-        Hud.redondo(g, x, y, w, 24, hov ? 0xFF1C1C24 : 0xFF14141A);
+        Hud.redondo(g, x, y, w, 24, Cfg.mezcla(0xFF14141A, 0xFF22222C, anim.hover("r" + o.k(), hov)));
         g.drawString(font, Hud.txt(o.nombre()), x + 8, y + 8, 0xFFFFFFFF, true);
         int cx = sx0, cy = y + 5;
         switch (o.tipo()) {

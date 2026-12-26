@@ -87,6 +87,13 @@ public class Misiones {
         return String.valueOf(v);
     }
 
+    private static Map<String, Mision> porTitulo;
+
+    static Mision porTitulo(String t) {
+        if (porTitulo == null) { porTitulo = new HashMap<>(); for (Mision m : Datos.TODAS) porTitulo.putIfAbsent(m.titulo(), m); }
+        return porTitulo.get(t);
+    }
+
     static ItemStack icono(Mision m) {
         ResourceLocation r = new ResourceLocation(m.icono());
         return ForgeRegistries.ITEMS.containsKey(r) ? new ItemStack(ForgeRegistries.ITEMS.getValue(r)) : new ItemStack(Items.PAPER);
@@ -159,7 +166,7 @@ public class Misiones {
         while (TECLA.consumeClick()) if (mc.screen == null) mc.setScreen(new PantallaMisiones());
         while (AjustesPantalla.TECLA.consumeClick()) if (mc.screen == null) mc.setScreen(new AjustesPantalla());
         tic++;
-        if (tic % 600 == 1) pedir();
+        if (tic % 600 == 1 || (tic % 40 == 5 && !Tracker.ids().isEmpty())) pedir();
         if (tic % 600 == 40) {
             Set<Integer> rec = reclamadas();
             List<Mision> nuevas = new ArrayList<>();

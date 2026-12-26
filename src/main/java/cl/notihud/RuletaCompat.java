@@ -24,7 +24,9 @@ final class RuletaCompat {
 
     private static Boolean ok;
     private static Field fMini, fQueue, fCurrent, fPend;
-    private static Method mArea, mFinish, mAnuncio, mChallenge, mTitulo;
+    private static Method mArea, mFinish, mAnuncio, mChallenge, mTitulo, mMensaje, mChange, mNutriaActiva;
+    private static final Method[] mEscena = new Method[4];
+    private static final Set<String> capturadas = new HashSet<>();
     private static boolean empujado;
     private static final Set<Integer> aprobadas = new HashSet<>();
     private static Set<String> titulosGuia = new HashSet<>();
@@ -56,6 +58,14 @@ final class RuletaCompat {
             mAnuncio = metodo(ent, "anuncio");
             mChallenge = metodo(ent, "challenge");
             mTitulo = metodo(pkt, "titulo");
+            mMensaje = metodo(pkt, "mensaje");
+            mChange = metodo(ent, "change");
+            String[] esc = {"nutria", "calavera", "revill", "revillAlert"};
+            for (int i = 0; i < esc.length; i++) mEscena[i] = metodo(ent, esc[i]);
+            try { // Momento Nutria: si está sonando, no se toca nada
+                mNutriaActiva = Class.forName(BASE + "nutria.MomentoNutriaCliente", false, cl).getDeclaredMethod("activa");
+                mNutriaActiva.setAccessible(true);
+            } catch (Throwable t) { mNutriaActiva = null; }
             ok = true;
         } catch (Throwable t) {
             ok = false; // el mod no está instalado o cambió por dentro: no se hace nada
@@ -72,7 +82,9 @@ final class RuletaCompat {
         if (!Cfg.b("ruleta_mover") && !Cfg.b("ruleta_mini")) return;
         if (!listo()) return;
         try {
-            if (fCurrent.get(null) == null) return;
+            Object cur = fCurrent.get(null);
+            if (cur == null) return;
+            if (Cfg.b("ruleta_escenas") && esEscena(cur)) return; // Momento Nutria, calavera y Revill: pantalla completa
             if (Cfg.b("ruleta_mini") && !fMini.getBoolean(null)) fMini.setBoolean(null, true);
             boolean mini = fMini.getBoolean(null);
             if (!Cfg.b("ruleta_mover")) return;
@@ -91,6 +103,15 @@ final class RuletaCompat {
         } catch (Throwable t) { empujado = false; }
     }
 
+    /** Escenas pensadas para ocupar toda la pantalla: no se mueven ni se encogen. */
+    private static boolean esEscena(Object entrada) {
+        try {
+            if (mNutriaActiva != null && (boolean) mNutriaActiva.invoke(null)) return true;
+            for (Method m : mEscena) if (m != null && (boolean) m.invoke(entrada)) return true;
+        } catch (Throwable t) { /* si algo falla, se trata como ruleta normal */ }
+        return false;
+    }
+
     private static void post(RenderGuiOverlayEvent.Post e) {
         if (!empujado || !e.getOverlay().id().toString().equals(ID_RULETA)) return;
         e.getGuiGraphics().pose().popPose();
@@ -98,6 +119,35 @@ final class RuletaCompat {
     }
 
     // ---------- ruletas de guía ----------
+    private static String limpiar(String s) {
+        if (s == null) return "";
+        if (s.startsWith("@")) s = I18n.get(s.substring(1));
+        return s.replaceAll("§.", "").trim();
+    }
+
+    /** Guarda en el historial de novedades todo lo que anuncia la ruleta, aunque luego se oculte. */
+    private static void capturar() {
+        try {
+            @SuppressWarnings("unchecked") Map<Integer, Object> pend = (Map<Integer, Object>) fPend.get(null);
+            if (pend != null) for (var en : pend.entrySet()) {
+                String t = (String) mTitulo.invoke(en.getValue()), m = (String) mMensaje.invoke(en.getValue());
+                if (t == null || t.isBlank() || !capturadas.add(en.getKey() + "|" + t)) continue;
+                Novedades.agregar(esGuia(t) ? "GUÍAS" : "RULETA", limpiar(t), limpiar(m));
+            }
+            @SuppressWarnings("unchecked") Deque<Object> cola = (Deque<Object>) fQueue.get(null);
+            List<Object> todas = new ArrayList<>(cola);
+            Object cur = fCurrent.get(null);
+            if (cur != null) todas.add(cur);
+            for (Object x : todas) {
+                if ((boolean) mAnuncio.invoke(x)) continue;
+                int ch = (int) mChange.invoke(x);
+                String k = "difficulty.customgear." + ch;
+                if (ch <= 0 || !I18n.exists(k + ".name") || !capturadas.add("d" + ch)) continue;
+                Novedades.agregar("RULETA", I18n.get(k + ".name"), I18n.exists(k + ".desc") ? I18n.get(k + ".desc") : "");
+            }
+        } catch (Throwable ignored) { }
+    }
+
     private static boolean esGuia(String t) {
         return t != null && (t.startsWith("@guia.customgear.") || titulosGuia.contains(t));
     }
@@ -105,13 +155,15 @@ final class RuletaCompat {
     private static String clave(String titulo) { return titulo.replace(',', ' ').replace('=', ' '); }
 
     private static void tick() {
-        int modo = Cfg.i("ruleta_guias");
-        if (modo == 0 || !listo()) return;
+        if (!listo()) return;
         if (tic++ % 200 == 0) { // los títulos traducidos pueden cambiar con el idioma
             Set<String> s = new HashSet<>();
             for (String k : CLAVES_GUIA) s.add(I18n.get("guia.customgear." + k));
             titulosGuia = s;
         }
+        capturar();
+        int modo = Cfg.i("ruleta_guias");
+        if (modo == 0) return;
         try {
             @SuppressWarnings("unchecked") Map<Integer, Object> pend = (Map<Integer, Object>) fPend.get(null);
             if (pend == null || pend.isEmpty()) return;
