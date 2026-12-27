@@ -20,7 +20,6 @@ public class AjustesPantalla extends PantallaBase {
         boolean dentro(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
     }
     private final List<Zona> zonas = new ArrayList<>();
-    private final Map<String, Float> anim = new HashMap<>();
     private int sec = 0, arrastra = -1, ly0, ly1, sx0, sw;
     private float scroll;
     private List<Cfg.Op> filas = List.of();
@@ -119,7 +118,7 @@ public class AjustesPantalla extends PantallaBase {
         switch (o.tipo()) {
             case "b" -> {
                 boolean v = Cfg.b(o.k());
-                float a = anim.merge(o.k(), v ? 1f : 0f, (p, n) -> p + ((v ? 1f : 0f) - p) * 0.25f);
+                float a = anim.to("sw" + o.k(), v ? 1f : 0f, 14f);
                 Hud.redondo(g, cx + sw - 40, cy, 36, 14, v ? Cfg.acento() : 0xFF3A3A42);
                 Hud.redondo(g, cx + sw - 38 + (int) (a * 22), cy + 2, 12, 10, 0xFFFFFFFF);
                 var t = Hud.txt(v ? "SÍ" : "NO");
